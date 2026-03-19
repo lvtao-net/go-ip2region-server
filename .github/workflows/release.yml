@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.21'
+
+      - name: Get version
+        id: version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+
+      - name: Build and package
+        run: |
+          VERSION=${{ steps.version.outputs.VERSION }} make package-all
+
+      - name: List packages
+        run: ls -la build/*.tar.gz build/*.zip
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: Release ${{ steps.version.outputs.VERSION }}
+          body: |
+            ## IP2Region HTTP Server ${{ steps.version.outputs.VERSION }}
+            
+            ### 下载说明
+            - `linux-amd64`: Linux x86_64 服务器
+            - `linux-arm64`: Linux ARM64 服务器（如 AWS Graviton、树莓派等）
+            - `darwin-amd64`: macOS Intel
+            - `darwin-arm64`: macOS Apple Silicon (M1/M2/M3)
+            - `windows-amd64`: Windows x86_64
+            - `windows-arm64`: Windows ARM64
+            
+            ### 使用方法
+            解压后直接运行：
+            ```bash
+            ./ip2region-server
+            ```
+            服务将在 `http://localhost:10011` 启动
+            
+            ### API 示例
+            ```bash
+            # 查询指定 IP
+            curl "http://localhost:10011/?ip=8.8.8.8"
+            
+            # 查询客户端 IP
+            curl "http://localhost:10011/"
+            ```
+          files: |
+            build/*.tar.gz
+            build/*.zip
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
